@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../services/system_monitor_service.dart';
@@ -25,11 +26,23 @@ class _SystemMonitorScreenState extends State<SystemMonitorScreen> {
     _systemMonitorService.startMonitoring(
       interval: AppConstants.updateInterval,
     );
+    // Listen to memory and disk streams and update chart data outside of build
+    _memorySub = _systemMonitorService.memoryStream.listen((mem) {
+      _pendingMemory = mem.usagePercent;
+      _maybeFlushPending();
+    });
+
+    _diskSub = _systemMonitorService.diskStream.listen((disk) {
+      _pendingDisk = disk.usagePercent;
+      _maybeFlushPending();
+    });
   }
 
   @override
   void dispose() {
-    _systemMonitorService.dispose();
+  _memorySub?.cancel();
+  _diskSub?.cancel();
+  _systemMonitorService.dispose();
     super.dispose();
   }
 
@@ -44,6 +57,22 @@ class _SystemMonitorScreenState extends State<SystemMonitorScreen> {
         diskHistory.removeAt(0);
       }
     });
+  }
+
+  // Stream batching fields
+  double? _pendingMemory;
+  double? _pendingDisk;
+  StreamSubscription<MemoryInfo>? _memorySub;
+  StreamSubscription<DiskInfo>? _diskSub;
+
+  void _maybeFlushPending() {
+    if (_pendingMemory != null && _pendingDisk != null) {
+      final m = _pendingMemory!;
+      final d = _pendingDisk!;
+      _pendingMemory = null;
+      _pendingDisk = null;
+      _updateChartData(m, d);
+    }
   }
 
   @override
@@ -104,10 +133,9 @@ class _SystemMonitorScreenState extends State<SystemMonitorScreen> {
                 if (!snapshot.hasData) {
                   return const CircularProgressIndicator();
                 }
-                
+
                 final disk = snapshot.data!;
-                _updateChartData(snapshot.data!.usagePercent, disk.usagePercent);
-                
+
                 return UsageCard(
                   title: 'Disco Duro',
                   usagePercent: disk.usagePercent,

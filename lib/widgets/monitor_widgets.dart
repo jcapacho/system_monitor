@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../utils/colors.dart';
 
+class ChartLegendItem {
+  final Color color;
+  final String label;
+
+  const ChartLegendItem({
+    required this.color,
+    required this.label,
+  });
+}
+
 class UsageCard extends StatelessWidget {
   final String title;
   final double usagePercent;
@@ -119,6 +129,13 @@ class UsageChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final safeDatasets = datasets.map((d) => d.isNotEmpty ? d : [FlSpot(0, 0)]).toList();
+
+    final firstLine = safeDatasets.isNotEmpty ? safeDatasets[0] : <FlSpot>[FlSpot(0, 0)];
+
+    final minX = firstLine.isNotEmpty ? firstLine.first.x : 0.0;
+    final maxX = firstLine.isNotEmpty ? firstLine.last.x : 30.0;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -156,15 +173,11 @@ class UsageChart extends StatelessWidget {
                     ),
                   ),
                   borderData: FlBorderData(show: true),
-                  minX: datasets.isNotEmpty && datasets[0].isNotEmpty
-                      ? datasets[0].first.x
-                      : 0,
-                  maxX: datasets.isNotEmpty && datasets[0].isNotEmpty
-                      ? datasets[0].last.x
-                      : 30,
+                  minX: minX,
+                  maxX: maxX,
                   minY: minY,
                   maxY: maxY,
-                  lineBarsData: datasets
+                  lineBarsData: safeDatasets
                       .asMap()
                       .entries
                       .map(
@@ -213,14 +226,4 @@ class UsageChart extends StatelessWidget {
       ),
     );
   }
-}
-
-class ChartLegendItem {
-  final Color color;
-  final String label;
-
-  const ChartLegendItem({
-    required this.color,
-    required this.label,
-  });
 }
